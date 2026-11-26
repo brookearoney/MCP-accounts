@@ -71,6 +71,25 @@ async function main() {
   assert.equal(gmailWork.endpoint, "https://gmailmcp.googleapis.com/mcp/v1self");
   assert.equal(store.decryptOauthClientSecret(store.get(gmailWork.id)), "google-client-secret");
   assert.equal(fs.readFileSync(path.join(temporaryRoot, "profiles.json"), "utf8").includes("google-client-secret"), false);
+  const gmailShared = store.upsert({
+    serviceId: "gmail", label: "Shared client", accountHint: "another@example.com",
+    oauthClientSourceProfileId: gmailWork.id,
+  });
+  assert.equal(gmailShared.oauthClientId, gmailWork.oauthClientId);
+  assert.equal(store.decryptOauthClientSecret(store.get(gmailShared.id)), "google-client-secret");
+  assert.notEqual(store.authDirectory(gmailShared.id), store.authDirectory(gmailWork.id));
+  assert.notEqual(gmailShared.oauthCallbackPort, gmailWork.oauthCallbackPort);
+  assert.throws(() => store.upsert({ serviceId: "gmail", label: "Invalid", oauthClientSourceProfileId: hubspot.id }), /selected Gmail OAuth client/);
+  const gmailAuthPath = store.authDirectory(gmailShared.id);
+  fs.writeFileSync(path.join(gmailAuthPath, "oauth-token.json"), "placeholder", { mode: 0o600 });
+  store.setStatus(gmailShared.id, "connected");
+  const changedClient = store.upsert({
+    id: gmailShared.id, serviceId: "gmail", label: "Shared client", accountHint: "another@example.com",
+    oauthClientId: "replacement-client-id", oauthClientSecret: "replacement-client-secret",
+  });
+  assert.equal(changedClient.status, "ready");
+  assert.equal(fs.existsSync(gmailAuthPath), false);
+  assert.equal(store.decryptOauthClientSecret(store.get(gmailShared.id)), "replacement-client-secret");
 
   const authDirectory = store.authDirectory(profile.id);
   fs.writeFileSync(path.join(authDirectory, "test-token.json"), "placeholder", { mode: 0o600 });
@@ -84,6 +103,8 @@ async function main() {
   assert.equal(store.remove(hubspot.id), true);
   assert.equal(store.remove(gmailWork.id), true);
   assert.equal(store.remove(gmailPersonal.id), true);
+  assert.equal(store.decryptOauthClientSecret(store.get(gmailShared.id)), "replacement-client-secret");
+  assert.equal(store.remove(gmailShared.id), true);
   assert.equal(fs.existsSync(authDirectory), false);
   assert.equal(store.list().length, 0);
 

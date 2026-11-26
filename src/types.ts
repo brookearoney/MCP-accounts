@@ -113,6 +113,7 @@ export interface ProfileInput {
   features: string;
   oauthClientId?: string;
   oauthClientSecret?: string;
+  oauthClientSourceProfileId?: string;
 }
 
 export interface ConnectionEvent {

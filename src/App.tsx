@@ -67,6 +67,7 @@ function Status({ profile }: { profile: Profile }) {
 function AddConnection({
   service,
   profile,
+  gmailProfiles,
   onClose,
   onSaved,
   onRemove,
@@ -75,6 +76,7 @@ function AddConnection({
 }: {
   service: ServiceDefinition;
   profile?: Profile;
+  gmailProfiles: Profile[];
   onClose: () => void;
   onSaved: (profile: Profile) => void;
   onRemove?: () => void;
@@ -95,6 +97,7 @@ function AddConnection({
     headerPrefix: profile?.headerPrefix ?? initialInput?.headerPrefix ?? "Bearer",
     oauthClientId: profile?.oauthClientId || initialInput?.oauthClientId || "",
     oauthClientSecret: "",
+    oauthClientSourceProfileId: service.id === "gmail" && !profile ? gmailProfiles[0]?.id || "" : "",
     readOnly: profile?.readOnly ?? initialInput?.readOnly ?? Boolean(service.supportsReadOnly),
     features: profile?.features || initialInput?.features || "",
   }));
@@ -125,7 +128,10 @@ function AddConnection({
     setSaving(true);
     setError("");
     try {
-      const saved = await window.mcpAccounts.saveProfile(input);
+      const saved = await window.mcpAccounts.saveProfile({
+        ...input,
+        label: service.id === "gmail" ? input.label.trim() || input.accountHint.trim() : input.label,
+      });
       onSaved(saved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -163,12 +169,7 @@ function AddConnection({
             <strong>Official OAuth connection.</strong> MMCP connects directly to Higgsfield MCP. No API key is needed; the browser sign-in uses this profile’s isolated OAuth storage. Higgsfield charges standard credits for MCP generations.
           </div>
         )}
-        {service.id === "gmail" && (
-          <div className="notice">
-            <strong>One profile per Google account.</strong> Create a Google Cloud OAuth client of type <strong>Desktop app</strong> with “Use this client for an AI-powered agent” enabled. Enable the Gmail API and Gmail MCP API, then sign in to the intended mailbox when you run Connect. This preset uses Google’s limited <code>/mcp/v1self</code> endpoint because MMCP’s bridge does not support form approval prompts; some actions may still require a compatible client.
-          </div>
-        )}
-        {service.requiresOAuthClient && (
+        {service.requiresOAuthClient && service.id !== "gmail" && (
           <div className="notice">
             <strong>{service.id === "gmail" ? "Google OAuth client required." : "Workspace OAuth app required."}</strong> {service.name} requires a pre-registered OAuth client for desktop sign-in. MMCP stores its client secret with macOS encryption and passes it to the local bridge only when needed.
             {service.oauthCallbackPort && <> Add <code>http://localhost:{service.oauthCallbackPort}/oauth/callback</code> as the OAuth app redirect URL.</>}
@@ -176,6 +177,51 @@ function AddConnection({
           </div>
         )}
 
+        {service.id === "gmail" ? (
+          <div className="form-grid">
+            <label className="field full">
+              <span>Gmail address</span>
+              <input autoFocus required type="email" value={input.accountHint} onChange={(event) => setInput({ ...input, accountHint: event.target.value })} placeholder="you@example.com" />
+            </label>
+            <label className="field full">
+              <span>Connection name (optional)</span>
+              <input value={input.label} onChange={(event) => setInput({ ...input, label: event.target.value })} placeholder="Uses the Gmail address if left blank" />
+            </label>
+            {!profile && gmailProfiles.length > 0 && (
+              <label className="field full">
+                <span>Google OAuth client</span>
+                <select value={input.oauthClientSourceProfileId || ""} onChange={(event) => setInput({ ...input, oauthClientSourceProfileId: event.target.value })}>
+                  {gmailProfiles.map((saved) => <option key={saved.id} value={saved.id}>Reuse client from {saved.label}</option>)}
+                  <option value="">Enter a new OAuth client</option>
+                </select>
+              </label>
+            )}
+            {(!profile && !input.oauthClientSourceProfileId) && (
+              <>
+                <label className="field">
+                  <span>OAuth client ID</span>
+                  <input required value={input.oauthClientId || ""} onChange={(event) => setInput({ ...input, oauthClientId: event.target.value })} placeholder="Google Cloud client ID" />
+                </label>
+                <label className="field">
+                  <span>OAuth client secret</span>
+                  <input required type="password" value={input.oauthClientSecret || ""} onChange={(event) => setInput({ ...input, oauthClientSecret: event.target.value })} placeholder="Stored with macOS encryption" />
+                </label>
+              </>
+            )}
+            {profile && (
+              <details className="advanced full">
+                <summary>Change OAuth client</summary>
+                <div className="form-grid compact">
+                  <label className="field"><span>OAuth client ID</span><input value={input.oauthClientId || ""} onChange={(event) => setInput({ ...input, oauthClientId: event.target.value })} /></label>
+                  <label className="field"><span>OAuth client secret</span><input type="password" required={input.oauthClientId !== profile.oauthClientId} value={input.oauthClientSecret || ""} onChange={(event) => setInput({ ...input, oauthClientSecret: event.target.value })} placeholder="Stored — enter to replace" /></label>
+                </div>
+              </details>
+            )}
+            <div className="field full oauth-explainer">
+              <p>Each mailbox signs in separately. Reuse a saved client only if its Google Cloud app allows multiple accounts; personal-mode clients work only for their owner. MMCP uses Google's limited <code>/mcp/v1self</code> endpoint. <button type="button" className="text-button inline-link" onClick={() => service.oauthSetupUrl && window.mcpAccounts.openExternal(service.oauthSetupUrl)}>Google setup guide ↗</button></p>
+            </div>
+          </div>
+        ) : (
         <div className="form-grid">
           <label className="field full">
             <span>Connection name</span>
@@ -311,6 +357,7 @@ function AddConnection({
             </details>
           )}
         </div>
+        )}
 
         {error && <div className="form-error">{error}</div>}
 
@@ -861,6 +908,7 @@ function App() {
         <AddConnection
           service={addingService}
           profile={editingProfile}
+          gmailProfiles={data.profiles.filter((saved) => saved.serviceId === "gmail" && saved.hasOAuthClientSecret && saved.id !== editingProfile?.id)}
           onClose={() => { setAddingService(undefined); setEditingProfile(undefined); setDiscoverySeed(undefined); }}
           initialInput={discoverySeed}
           onSaved={async () => {

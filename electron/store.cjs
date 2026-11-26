@@ -59,10 +59,18 @@ class ProfileStore {
     const id = existing?.id || crypto.randomUUID();
     const authType = service.authModes.includes(input.authType) ? input.authType : service.authModes[0];
     const secret = typeof input.secret === "string" ? input.secret.trim() : "";
-    const oauthClientId = String(input.oauthClientId || existing?.oauthClientId || "").trim();
+    const sourceId = service.id === "gmail" && !existing ? String(input.oauthClientSourceProfileId || "") : "";
+    const source = sourceId ? this.get(sourceId) : undefined;
+    if (sourceId && (source?.serviceId !== "gmail" || !source.oauthClientId || !source.encryptedOauthClientSecret)) {
+      throw new Error("The selected Gmail OAuth client is no longer available. Choose another profile or enter a new client.");
+    }
+    const oauthClientId = source?.oauthClientId || String(input.oauthClientId || existing?.oauthClientId || "").trim();
     const oauthClientSecret = typeof input.oauthClientSecret === "string" ? input.oauthClientSecret.trim() : "";
-    if (service.requiresOAuthClient && (!oauthClientId || (!oauthClientSecret && !existing?.encryptedOauthClientSecret))) {
+    if (service.requiresOAuthClient && (!oauthClientId || (!oauthClientSecret && !source?.encryptedOauthClientSecret && !existing?.encryptedOauthClientSecret))) {
       throw new Error(`${service.name} needs an OAuth client ID and client secret before it can connect.`);
+    }
+    if (existing?.oauthClientId && oauthClientId !== existing.oauthClientId && !oauthClientSecret) {
+      throw new Error("Enter the secret for the new OAuth client ID.");
     }
     // The official Higgsfield MCP authenticates with OAuth. Discard a legacy
     // API key when a profile is saved so it cannot be forwarded by the bridge.
@@ -71,11 +79,13 @@ class ProfileStore {
       if (!safeStorage.isEncryptionAvailable()) throw new Error("macOS secure storage is unavailable");
       encryptedSecret = safeStorage.encryptString(secret).toString("base64");
     }
-    let encryptedOauthClientSecret = existing?.encryptedOauthClientSecret;
+    let encryptedOauthClientSecret = source?.encryptedOauthClientSecret || existing?.encryptedOauthClientSecret;
     if (oauthClientSecret) {
       if (!safeStorage.isEncryptionAvailable()) throw new Error("macOS secure storage is unavailable");
       encryptedOauthClientSecret = safeStorage.encryptString(oauthClientSecret).toString("base64");
     }
+    const gmailClientChanged = service.id === "gmail" && existing
+      && (oauthClientId !== existing.oauthClientId || Boolean(oauthClientSecret));
     let oauthCallbackPort = existing?.oauthCallbackPort || service.oauthCallbackPort;
     if (service.id === "gmail" && !oauthCallbackPort) {
       // Each account has its own callback listener when several bridges start together.
@@ -99,7 +109,7 @@ class ProfileStore {
       readOnly: Boolean(input.readOnly),
       features: String(input.features || "").trim(),
       oauthClientId,
-      status: service.id === "higgsfield" && existing?.authType !== "oauth" ? "ready" : (existing?.status || "ready"),
+      status: gmailClientChanged || (service.id === "higgsfield" && existing?.authType !== "oauth") ? "ready" : (existing?.status || "ready"),
       lastError: "",
       encryptedSecret,
       encryptedOauthClientSecret,
@@ -111,6 +121,7 @@ class ProfileStore {
     if (index >= 0) this.data.profiles[index] = profile;
     else this.data.profiles.unshift(profile);
     this.save();
+    if (gmailClientChanged) fs.rmSync(path.join(this.authRoot, id), { recursive: true, force: true });
     return publicProfile(profile);
   }
 
