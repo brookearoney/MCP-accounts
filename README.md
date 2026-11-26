@@ -6,7 +6,7 @@ The MVP includes:
 
 - A native-feeling Electron interface for connection profiles.
 - A left-panel “How to connect” guide that walks through imported and new account setup.
-- Presets for Supabase, GitHub, Vercel, Higgsfield, PostHog, Neon, Notion, Railway, Parlay Org MCP, HubSpot, Slack, Shopify guidance, Framer, Linear, Sentry, Stripe, Cloudflare, Atlassian, and custom servers.
+- Presets for Supabase, GitHub, Gmail, Vercel, Higgsfield, PostHog, Neon, Notion, Railway, Parlay Org MCP, HubSpot, Slack, Shopify guidance, Framer, Linear, Sentry, Stripe, Cloudflare, Atlassian, and custom servers.
 - Profile-specific OAuth storage via `MCP_REMOTE_CONFIG_DIR`.
 - Encrypted local storage for PATs and API tokens through Electron `safeStorage` on macOS.
 - A bridge mode that keeps credentials out of generated MCP client configuration.
@@ -88,6 +88,7 @@ After a connection check succeeds, MMCP installs it into every supported AI clie
 - Railway uses its official hosted MCP at `https://mcp.railway.com` with profile-isolated browser OAuth. Use Railway's CLI separately for local-repository commands such as deploys, `railway up`, and `railway run`.
 - Parlay Org MCP uses `https://app.goparlay.io/api/mcp` with browser OAuth and profile-isolated authorization. This is the organization MCP endpoint, separate from Parlay's partner MCP.
 - HubSpot and Slack require a user-created provider OAuth app. MMCP encrypts the client secret locally and gives it only to `mcp-remote` through a mode-`0600` local client-info file when a bridge runs. HubSpot uses the fixed local callback `http://localhost:7260/oauth/callback`; Slack uses `http://localhost:48125/oauth/callback`.
+- Gmail uses Google's hosted MCP at `https://gmailmcp.googleapis.com/mcp/v1self`. Create a Google Cloud OAuth client of type **Desktop app** with **Use this client for an AI-powered agent** enabled, and enable the Gmail API and Gmail MCP API in that project. Add one MMCP profile per Google account, using a clear label and account hint, then click **Connect** and choose the matching account in Google's sign-in flow. Each profile has separate OAuth storage and a stable local callback port, so the same OAuth client can be used for multiple eligible accounts. The preset uses Google's limited `/mcp/v1self` endpoint because the current `mcp-remote` bridge does not handle form elicitation. Some calls on that endpoint can still require approval and fail in clients without form elicitation; the full `/mcp/v1` toolset is not exposed by this preset. See [Google's setup guide](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server) and [approval guidance](https://developers.google.com/workspace/guides/mcp-elicitation).
 - Shopify is included as guided UCP integration rather than a standard profile. Shopify’s current catalog/cart/checkout MCP requires an agent profile and per-tool capability metadata, which MMCP does not yet inject. Use Shopify’s AI Toolkit until MMCP adds native UCP-profile support.
 - Framer remains an adapter slot until a compatible MCP endpoint is supplied.
 - Vercel only accepts reviewed MCP clients, so its behavior through the bridge must be validated.

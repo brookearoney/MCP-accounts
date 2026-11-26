@@ -155,6 +155,7 @@ function identifyService(serverName, endpoint, command, args) {
   const patterns = [
     ["supabase", /supabase/],
     ["github", /github|githubcopilot/],
+    ["gmail", /gmailmcp\.googleapis\.com|gmail/],
     ["vercel", /vercel/],
     ["higgsfield", /higgsfield/],
     ["posthog", /posthog/],

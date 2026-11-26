@@ -37,6 +37,13 @@ test("Higgsfield always resolves to its official OAuth MCP endpoint", () => {
   assert.equal(endpoint, "https://mcp.higgsfield.ai/mcp");
 });
 
+test("Gmail imports cannot replace the preset endpoint", () => {
+  assert.equal(buildEndpoint(
+    { id: "gmail", endpoint: "https://gmailmcp.googleapis.com/mcp/v1self" },
+    { endpoint: "https://untrusted.example/mcp" },
+  ), "https://gmailmcp.googleapis.com/mcp/v1self");
+});
+
 test("Supabase access can be changed from read-only to read/write", () => {
   const endpoint = buildEndpoint(
     { id: "supabase", endpoint: "https://mcp.supabase.com/mcp" },
@@ -147,11 +154,12 @@ test("bridge commands contain a profile id but no credential", () => {
 
 test("routing instructions make account boundaries and server IDs explicit", () => {
   const instructions = buildRoutingInstructions([
-    { id: "beef-1234", serviceId: "supabase", serviceName: "Supabase", label: "Triple Sequence", scope: "triple-sequence" },
+    { id: "beef-1234", serviceId: "supabase", serviceName: "Supabase", label: "Triple Sequence", accountHint: "team@example.com", scope: "triple-sequence" },
     { id: "cafe-5678", serviceId: "supabase", serviceName: "Supabase", label: "Meeko", scope: "meeko" },
   ]);
   assert.match(instructions, /Never substitute a different account/);
   assert.match(instructions, /supabase_triple_sequence_beef/);
+  assert.match(instructions, /team@example\.com/);
   assert.match(instructions, /supabase_meeko_cafe/);
   assert.match(instructions, /live MCP tool list is authoritative/);
 });

@@ -163,9 +163,14 @@ function AddConnection({
             <strong>Official OAuth connection.</strong> MMCP connects directly to Higgsfield MCP. No API key is needed; the browser sign-in uses this profile’s isolated OAuth storage. Higgsfield charges standard credits for MCP generations.
           </div>
         )}
+        {service.id === "gmail" && (
+          <div className="notice">
+            <strong>One profile per Google account.</strong> Create a Google Cloud OAuth client of type <strong>Desktop app</strong> with “Use this client for an AI-powered agent” enabled. Enable the Gmail API and Gmail MCP API, then sign in to the intended mailbox when you run Connect. This preset uses Google’s limited <code>/mcp/v1self</code> endpoint because MMCP’s bridge does not support form approval prompts; some actions may still require a compatible client.
+          </div>
+        )}
         {service.requiresOAuthClient && (
           <div className="notice">
-            <strong>Workspace OAuth app required.</strong> {service.name} requires a pre-registered OAuth client for desktop sign-in. MMCP stores its client secret with macOS encryption and passes it to the local bridge only when needed.
+            <strong>{service.id === "gmail" ? "Google OAuth client required." : "Workspace OAuth app required."}</strong> {service.name} requires a pre-registered OAuth client for desktop sign-in. MMCP stores its client secret with macOS encryption and passes it to the local bridge only when needed.
             {service.oauthCallbackPort && <> Add <code>http://localhost:{service.oauthCallbackPort}/oauth/callback</code> as the OAuth app redirect URL.</>}
             {service.oauthSetupUrl && <> <button type="button" className="text-button inline-link" onClick={() => window.mcpAccounts.openExternal(service.oauthSetupUrl!)}>Open setup guide ↗</button></>}
           </div>

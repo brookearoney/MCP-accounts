@@ -57,7 +57,7 @@ class ProfileStore {
     const existing = input.id ? this.get(input.id) : undefined;
     const now = new Date().toISOString();
     const id = existing?.id || crypto.randomUUID();
-    const authType = service.id === "higgsfield" ? "oauth" : (input.authType || service.authModes[0]);
+    const authType = service.authModes.includes(input.authType) ? input.authType : service.authModes[0];
     const secret = typeof input.secret === "string" ? input.secret.trim() : "";
     const oauthClientId = String(input.oauthClientId || existing?.oauthClientId || "").trim();
     const oauthClientSecret = typeof input.oauthClientSecret === "string" ? input.oauthClientSecret.trim() : "";
@@ -76,6 +76,13 @@ class ProfileStore {
       if (!safeStorage.isEncryptionAvailable()) throw new Error("macOS secure storage is unavailable");
       encryptedOauthClientSecret = safeStorage.encryptString(oauthClientSecret).toString("base64");
     }
+    let oauthCallbackPort = existing?.oauthCallbackPort || service.oauthCallbackPort;
+    if (service.id === "gmail" && !oauthCallbackPort) {
+      // Each account has its own callback listener when several bridges start together.
+      const usedPorts = new Set(this.data.profiles.filter((item) => item.id !== id).map((item) => item.oauthCallbackPort));
+      oauthCallbackPort = 40000 + (crypto.createHash("sha256").update(id).digest().readUInt16BE(0) % 20000);
+      while (usedPorts.has(oauthCallbackPort)) oauthCallbackPort = 40000 + ((oauthCallbackPort - 39999) % 20000);
+    }
 
     const profile = {
       id,
@@ -86,7 +93,7 @@ class ProfileStore {
       scope: String(input.scope || "").trim(),
       endpoint,
       authType,
-      oauthCallbackPort: service.oauthCallbackPort,
+      oauthCallbackPort,
       headerName: String(input.headerName || "Authorization").trim(),
       headerPrefix: String(input.headerPrefix ?? "Bearer").trim(),
       readOnly: Boolean(input.readOnly),

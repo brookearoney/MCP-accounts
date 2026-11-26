@@ -10,7 +10,7 @@ function slugify(value) {
 }
 
 function buildEndpoint(service, input) {
-  if (service.id === "higgsfield") return service.endpoint;
+  if (service.id === "higgsfield" || service.id === "gmail") return service.endpoint;
   const raw = String(input.endpoint || service.endpoint || "").trim();
   if (!raw) return "";
 
@@ -65,15 +65,15 @@ function buildRoutingInstructions(profiles) {
     "",
     "### Current MMCP profiles",
     "",
-    "| Service | Profile | Server ID | Scope |",
-    "| --- | --- | --- | --- |",
+    "| Service | Profile | Account hint | Server ID | Scope |",
+    "| --- | --- | --- | --- | --- |",
   ];
 
   if (!entries.length) {
-    lines.push("| — | No MMCP profiles configured | — | — |");
+    lines.push("| — | No MMCP profiles configured | — | — | — |");
   } else {
     for (const profile of entries) {
-      lines.push(`| ${routingCell(profile.serviceName, routingCell(profile.serviceId, "Custom MCP"))} | ${routingCell(profile.label)} | \`${profileServerName(profile)}\` | ${routingCell(profile.scope)} |`);
+      lines.push(`| ${routingCell(profile.serviceName, routingCell(profile.serviceId, "Custom MCP"))} | ${routingCell(profile.label)} | ${routingCell(profile.accountHint)} | \`${profileServerName(profile)}\` | ${routingCell(profile.scope)} |`);
     }
   }
 

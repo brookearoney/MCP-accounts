@@ -32,3 +32,11 @@ test("HubSpot and Slack require a local OAuth client while Shopify is UCP-guided
   assert.equal(byId.slack.oauthCallbackPort, 48125);
   assert.equal(byId.shopify.requiresUcpProfile, true);
 });
+
+test("Gmail uses Google's official fallback endpoint and a dedicated OAuth client", () => {
+  const gmail = services.find((service) => service.id === "gmail");
+  assert.equal(gmail.endpoint, "https://gmailmcp.googleapis.com/mcp/v1self");
+  assert.deepEqual(gmail.authModes, ["oauth"]);
+  assert.equal(gmail.endpointLocked, true);
+  assert.equal(gmail.requiresOAuthClient, true);
+});
